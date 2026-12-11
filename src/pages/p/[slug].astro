@@ -14,7 +14,7 @@ const added = p.data.added.toLocaleDateString('pt-BR', { timeZone: 'UTC', day: '
   <h1>{p.data.title}</h1>
   <p class="desc">{p.data.description}</p>
   <div class="meta">
-    {p.data.tags.map((t) => <a class="tag" href={`/?tags=${encodeURIComponent(t)}`}>{t}</a>)}
+    {p.data.tags.map((t) => <a class="tag" href={`/?tag=${encodeURIComponent(t)}`}>{t}</a>)}
     <span class="info">
       {p.data.source === 'original' ? 'original' : (
         p.data.sourceUrl ? <>fonte: <a href={p.data.sourceUrl} rel="noopener">{p.data.source}</a></> : <>fonte: {p.data.source}</>

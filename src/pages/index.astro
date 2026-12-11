@@ -30,8 +30,8 @@ const tags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeC
     {prompts.map((p) => (
       <li
         class="item"
-        data-tags={p.data.tags.join(' ')}
-        data-text={`${p.data.title} ${p.data.description} ${p.data.tags.join(' ')} ${p.body ?? ''}`.toLowerCase()}
+        data-tags={JSON.stringify(p.data.tags)}
+        data-text={`${p.data.title} ${p.data.description} ${p.data.tags.join(' ')}`}
       >
         <div class="row">
           <a class="title" href={`/p/${p.id}/`}>{p.data.title}</a>
@@ -87,13 +87,17 @@ const tags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeC
   const active = new Set<string>();
 
   const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-  const texts = new Map(items.map((li) => [li, norm(li.dataset.text ?? '')]));
+  // O corpo do prompt é lido do <pre> oculto, para não repeti-lo num atributo.
+  const texts = new Map(
+    items.map((li) => [li, norm(`${li.dataset.text ?? ''} ${li.querySelector('pre')?.textContent ?? ''}`)]),
+  );
+  const tagsOf = new Map(items.map((li) => [li, JSON.parse(li.dataset.tags ?? '[]') as string[]]));
 
   function apply() {
     const terms = norm(q.value).split(/\s+/).filter(Boolean);
     let shown = 0;
     for (const li of items) {
-      const itemTags = (li.dataset.tags ?? '').split(' ');
+      const itemTags = tagsOf.get(li)!;
       const okTags = [...active].every((t) => itemTags.includes(t));
       const text = texts.get(li)!;
       const okText = terms.every((t) => text.includes(t));
@@ -106,7 +110,7 @@ const tags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeC
 
     const params = new URLSearchParams();
     if (q.value) params.set('q', q.value);
-    if (active.size) params.set('tags', [...active].join(','));
+    for (const t of active) params.append('tag', t);
     const qs = params.toString();
     history.replaceState(null, '', qs ? `?${qs}` : location.pathname);
   }
@@ -121,17 +125,25 @@ const tags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeC
   }
   q.addEventListener('input', apply);
 
-  // Restaura estado da URL (?q=...&tags=a,b) para links compartilháveis.
+  // Restaura estado da URL (?q=...&tag=a&tag=b) para links compartilháveis.
+  // Uma chave por tag, para que tags com vírgula ou espaço não se partam.
   const params = new URLSearchParams(location.search);
   q.value = params.get('q') ?? '';
-  for (const t of (params.get('tags') ?? '').split(',').filter(Boolean)) {
+  for (const t of params.getAll('tag')) {
+    // Ignora tags que não existem: senão filtrariam tudo sem botão para desligar.
+    const b = tagButtons.find((b) => b.dataset.tag === t);
+    if (!b) continue;
     active.add(t);
-    tagButtons.find((b) => b.dataset.tag === t)?.setAttribute('aria-pressed', 'true');
+    b.setAttribute('aria-pressed', 'true');
   }
   if (q.value || active.size) apply();
 
   // Atalho "/" para focar a busca.
   document.addEventListener('keydown', (e) => {
-    if (e.key === '/' && document.activeElement !== q) { e.preventDefault(); q.focus(); }
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+    const el = e.target as HTMLElement;
+    if (el.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
+    e.preventDefault();
+    q.focus();
   });
 </script>

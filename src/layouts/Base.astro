@@ -114,10 +114,37 @@ const fullTitle = title ? `${title} · prompts` : 'prompts · Vinicius Ingracio'
     if (!btn) return;
     const el = document.getElementById(btn.dataset.copy!);
     if (!el) return;
-    await navigator.clipboard.writeText(el.textContent ?? '');
-    const label = btn.textContent;
-    btn.textContent = 'Copiado!';
-    btn.classList.add('done');
-    setTimeout(() => { btn.textContent = label; btn.classList.remove('done'); }, 1500);
+    const text = el.textContent ?? '';
+    // Guarda o rótulo original uma vez, para cliques repetidos não o perderem.
+    btn.dataset.label ??= btn.textContent ?? '';
+    const ok = await copyText(text);
+    btn.textContent = ok ? 'Copiado!' : 'Não foi possível copiar';
+    btn.classList.toggle('done', ok);
+    clearTimeout(Number(btn.dataset.timer));
+    btn.dataset.timer = String(setTimeout(() => {
+      btn.textContent = btn.dataset.label!;
+      btn.classList.remove('done');
+    }, 1500));
   });
+
+  // Clipboard API, com fallback para execCommand quando ela falha ou não existe
+  // (página fora de HTTPS, permissão negada, navegador antigo).
+  async function copyText(text: string): Promise<boolean> {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch { ok = false; }
+      ta.remove();
+      return ok;
+    }
+  }
 </script>
