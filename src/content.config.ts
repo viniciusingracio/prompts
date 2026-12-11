@@ -1,0 +1,18 @@
+import { defineCollection } from 'astro:content';
+import { glob } from 'astro/loaders';
+import { z } from 'astro/zod';
+
+const prompts = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './prompts' }),
+  schema: z.object({
+    title: z.string(),
+    description: z.string(),
+    tags: z.array(z.string()).default([]),
+    // De onde veio: "original" para os seus, ou o nome do autor/site.
+    source: z.string().default('original'),
+    sourceUrl: z.url().optional(),
+    added: z.coerce.date(),
+  }),
+});
+
+export const collections = { prompts };

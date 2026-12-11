@@ -1,0 +1,137 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+
+const prompts = (await getCollection('prompts')).sort(
+  (a, b) => b.data.added.getTime() - a.data.added.getTime() || a.data.title.localeCompare(b.data.title),
+);
+const tagCounts = new Map<string, number>();
+for (const p of prompts) for (const t of p.data.tags) tagCounts.set(t, (tagCounts.get(t) ?? 0) + 1);
+const tags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+---
+<Base>
+  <section class="intro">
+    <h1>Prompts que valem guardar</h1>
+    <p>Uma coleção pessoal de prompts úteis: alguns meus, outros garimpados por aí (com a fonte). Clique em um para ver inteiro ou copie direto.</p>
+  </section>
+
+  <div class="controls">
+    <input id="q" type="search" placeholder="Buscar por título, descrição ou texto do prompt…" autocomplete="off" aria-label="Buscar prompts" />
+    <div class="tags" role="group" aria-label="Filtrar por tag">
+      {tags.map(([t, n]) => (
+        <button class="tag" type="button" data-tag={t} aria-pressed="false">{t} <span class="n">{n}</span></button>
+      ))}
+    </div>
+  </div>
+
+  <p id="count" class="count" aria-live="polite">{prompts.length} prompts</p>
+
+  <ul class="list">
+    {prompts.map((p) => (
+      <li
+        class="item"
+        data-tags={p.data.tags.join(' ')}
+        data-text={`${p.data.title} ${p.data.description} ${p.data.tags.join(' ')} ${p.body ?? ''}`.toLowerCase()}
+      >
+        <div class="row">
+          <a class="title" href={`/p/${p.id}/`}>{p.data.title}</a>
+          <button class="copy" type="button" data-copy={`body-${p.id}`}>Copiar</button>
+        </div>
+        <p class="desc">{p.data.description}</p>
+        <div class="meta">
+          {p.data.tags.map((t) => <span class="tag static">{t}</span>)}
+          {p.data.source !== 'original' && <span class="src">fonte: {p.data.source}</span>}
+        </div>
+        <pre id={`body-${p.id}`} hidden>{p.body?.trim()}</pre>
+      </li>
+    ))}
+  </ul>
+  <p id="empty" class="empty" hidden>Nada encontrado. Tente outro termo ou limpe os filtros.</p>
+</Base>
+
+<style>
+  .intro h1 { font-size: 2rem; letter-spacing: -0.02em; margin: 8px 0 8px; }
+  .intro p { color: var(--muted); margin: 0 0 28px; max-width: 60ch; }
+  .controls { display: grid; gap: 12px; margin-bottom: 8px; }
+  #q {
+    width: 100%;
+    font: inherit;
+    padding: 11px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--fg);
+  }
+  #q:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .n { opacity: 0.6; margin-left: 2px; }
+  .count { color: var(--muted); font-size: 0.85rem; margin: 14px 0 8px; }
+  .list { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+  .item { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .title { font-weight: 650; font-size: 1.05rem; text-decoration: none; }
+  .title:hover { color: var(--accent); }
+  .desc { margin: 4px 0 10px; color: var(--muted); font-size: 0.95rem; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .tag.static { cursor: default; }
+  .src { font-size: 0.78rem; color: var(--muted); margin-left: 4px; }
+  .empty { color: var(--muted); text-align: center; padding: 30px 0; }
+</style>
+
+<script>
+  const q = document.getElementById('q') as HTMLInputElement;
+  const items = [...document.querySelectorAll<HTMLLIElement>('.item')];
+  const tagButtons = [...document.querySelectorAll<HTMLButtonElement>('button[data-tag]')];
+  const count = document.getElementById('count')!;
+  const empty = document.getElementById('empty')!;
+  const active = new Set<string>();
+
+  const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const texts = new Map(items.map((li) => [li, norm(li.dataset.text ?? '')]));
+
+  function apply() {
+    const terms = norm(q.value).split(/\s+/).filter(Boolean);
+    let shown = 0;
+    for (const li of items) {
+      const itemTags = (li.dataset.tags ?? '').split(' ');
+      const okTags = [...active].every((t) => itemTags.includes(t));
+      const text = texts.get(li)!;
+      const okText = terms.every((t) => text.includes(t));
+      const show = okTags && okText;
+      li.hidden = !show;
+      if (show) shown++;
+    }
+    count.textContent = `${shown} ${shown === 1 ? 'prompt' : 'prompts'}`;
+    empty.hidden = shown > 0;
+
+    const params = new URLSearchParams();
+    if (q.value) params.set('q', q.value);
+    if (active.size) params.set('tags', [...active].join(','));
+    const qs = params.toString();
+    history.replaceState(null, '', qs ? `?${qs}` : location.pathname);
+  }
+
+  for (const b of tagButtons) {
+    b.addEventListener('click', () => {
+      const t = b.dataset.tag!;
+      if (active.has(t)) active.delete(t); else active.add(t);
+      b.setAttribute('aria-pressed', String(active.has(t)));
+      apply();
+    });
+  }
+  q.addEventListener('input', apply);
+
+  // Restaura estado da URL (?q=...&tags=a,b) para links compartilháveis.
+  const params = new URLSearchParams(location.search);
+  q.value = params.get('q') ?? '';
+  for (const t of (params.get('tags') ?? '').split(',').filter(Boolean)) {
+    active.add(t);
+    tagButtons.find((b) => b.dataset.tag === t)?.setAttribute('aria-pressed', 'true');
+  }
+  if (q.value || active.size) apply();
+
+  // Atalho "/" para focar a busca.
+  document.addEventListener('keydown', (e) => {
+    if (e.key === '/' && document.activeElement !== q) { e.preventDefault(); q.focus(); }
+  });
+</script>

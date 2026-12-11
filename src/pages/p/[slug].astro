@@ -1,0 +1,39 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+
+export async function getStaticPaths() {
+  const prompts = await getCollection('prompts');
+  return prompts.map((p) => ({ params: { slug: p.id }, props: { p } }));
+}
+const { p } = Astro.props;
+const added = p.data.added.toLocaleDateString('pt-BR', { timeZone: 'UTC', day: '2-digit', month: 'short', year: 'numeric' });
+---
+<Base title={p.data.title} description={p.data.description}>
+  <a href="/" class="back">← todos os prompts</a>
+  <h1>{p.data.title}</h1>
+  <p class="desc">{p.data.description}</p>
+  <div class="meta">
+    {p.data.tags.map((t) => <a class="tag" href={`/?tags=${encodeURIComponent(t)}`}>{t}</a>)}
+    <span class="info">
+      {p.data.source === 'original' ? 'original' : (
+        p.data.sourceUrl ? <>fonte: <a href={p.data.sourceUrl} rel="noopener">{p.data.source}</a></> : <>fonte: {p.data.source}</>
+      )}
+      · adicionado em {added}
+    </span>
+  </div>
+  <div class="bar">
+    <button class="copy" type="button" data-copy="prompt-body">Copiar prompt</button>
+  </div>
+  <pre class="prompt" id="prompt-body">{p.body?.trim()}</pre>
+</Base>
+
+<style>
+  .back { color: var(--muted); text-decoration: none; font-size: 0.9rem; }
+  .back:hover { color: var(--accent); }
+  h1 { font-size: 1.9rem; letter-spacing: -0.02em; margin: 14px 0 6px; }
+  .desc { color: var(--muted); margin: 0 0 14px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 22px; }
+  .info { font-size: 0.82rem; color: var(--muted); margin-left: 6px; }
+  .bar { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+</style>

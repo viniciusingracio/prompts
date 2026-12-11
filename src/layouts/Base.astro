@@ -1,0 +1,123 @@
+---
+interface Props {
+  title?: string;
+  description?: string;
+}
+const { title, description = 'Coleção pessoal de prompts úteis, meus e garimpados por aí.' } = Astro.props;
+const fullTitle = title ? `${title} · prompts` : 'prompts · Vinicius Ingracio';
+---
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body>
+    <header class="wrap top">
+      <a href="/" class="brand"><span class="caret">&gt;_</span> prompts</a>
+      <a class="gh" href="https://github.com/viniciusingracio/prompts">GitHub</a>
+    </header>
+    <main class="wrap">
+      <slot />
+    </main>
+    <footer class="wrap foot">
+      Mantido por Vinicius Ingracio. Cada prompt indica a fonte; os sem fonte são originais.
+    </footer>
+  </body>
+</html>
+
+<style is:global>
+  :root {
+    --bg: #fbfaf7;
+    --fg: #1c1b19;
+    --muted: #6b6860;
+    --line: #e4e1d9;
+    --card: #ffffff;
+    --accent: #b45309;
+    --accent-soft: #fef3c7;
+    --code: #f4f2ec;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141413;
+      --fg: #ecebe6;
+      --muted: #9c998f;
+      --line: #2c2b28;
+      --card: #1b1b19;
+      --accent: #fbbf24;
+      --accent-soft: #3a2e12;
+      --code: #20201d;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 16px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  a { color: inherit; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 0 20px; }
+  .top { display: flex; justify-content: space-between; align-items: center; padding-top: 28px; padding-bottom: 28px; }
+  .brand { font-weight: 700; font-size: 1.15rem; text-decoration: none; letter-spacing: -0.01em; }
+  .caret { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--accent); }
+  .gh { color: var(--muted); font-size: 0.9rem; }
+  .foot { color: var(--muted); font-size: 0.85rem; padding-top: 48px; padding-bottom: 40px; }
+  .tag {
+    display: inline-block;
+    font-size: 0.78rem;
+    padding: 2px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    background: transparent;
+    text-decoration: none;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  .tag[aria-pressed="true"] { background: var(--accent-soft); color: var(--fg); border-color: var(--accent); }
+  .copy {
+    font: inherit;
+    font-size: 0.85rem;
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--fg);
+    cursor: pointer;
+  }
+  .copy:hover { border-color: var(--accent); }
+  .copy.done { border-color: var(--accent); color: var(--accent); }
+  pre.prompt {
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    background: var(--code);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 18px;
+    font: 0.9rem/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
+    margin: 0;
+  }
+</style>
+
+<script>
+  // Botões "Copiar": copiam o texto do elemento indicado em data-copy.
+  document.addEventListener('click', async (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-copy]');
+    if (!btn) return;
+    const el = document.getElementById(btn.dataset.copy!);
+    if (!el) return;
+    await navigator.clipboard.writeText(el.textContent ?? '');
+    const label = btn.textContent;
+    btn.textContent = 'Copiado!';
+    btn.classList.add('done');
+    setTimeout(() => { btn.textContent = label; btn.classList.remove('done'); }, 1500);
+  });
+</script>
